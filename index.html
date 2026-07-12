@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Missionary Meal Sign-up</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#fff; --ink:#1f2933; --muted:#6b7684;
+    --line:#e2e8f0; --brand:#2f6f4f; --brand-soft:#e6f2ec;
+    --lunch:#f0b429; --dinner:#3b6fb5; --taken:#eef1f4; --danger:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink)}
+  header{background:var(--brand);color:#fff;padding:20px 16px;text-align:center}
+  header h1{margin:0;font-size:1.35rem}
+  header p{margin:6px 0 0;opacity:.9;font-size:.9rem}
+  .wrap{max-width:1000px;margin:0 auto;padding:16px}
+  .toolbar{display:flex;align-items:center;justify-content:center;gap:14px;margin:14px 0}
+  .toolbar button{border:1px solid var(--line);background:var(--card);border-radius:8px;
+       padding:8px 14px;font-size:1rem;cursor:pointer}
+  .toolbar button:hover{background:var(--brand-soft)}
+  .toolbar h2{margin:0;font-size:1.1rem;min-width:190px;text-align:center}
+  .legend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;font-size:.82rem;color:var(--muted)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dow{font-size:.72rem;text-align:center;color:var(--muted);font-weight:600;padding:4px 0}
+  .cell{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:96px;padding:6px;
+        display:flex;flex-direction:column;gap:4px}
+  .cell.empty{background:transparent;border:none}
+  .cell.today{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+  .cell.past{opacity:.5}
+  .daynum{font-size:.78rem;font-weight:600;color:var(--muted)}
+  .slot{border:none;border-radius:6px;padding:5px 6px;font-size:.72rem;text-align:left;cursor:pointer;
+        line-height:1.25;color:#3a2f00}
+  .slot small{display:block;font-size:.66rem;opacity:.75}
+  .slot.lunch{background:#fdf1d6;border-left:3px solid var(--lunch)}
+  .slot.dinner{background:#e6effa;border-left:3px solid var(--dinner);color:#0f2540}
+  .slot.taken{background:var(--taken);color:var(--muted);border-left-color:#c3cbd4;cursor:default}
+  .slot.mine{outline:2px solid var(--brand);outline-offset:-2px}
+  .slot .who{font-weight:600}
+  .status{text-align:center;color:var(--muted);font-size:.85rem;margin:10px 0}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px}
+  .overlay.show{display:flex}
+  .modal{background:var(--card);border-radius:12px;max-width:400px;width:100%;padding:20px}
+  .modal h3{margin:0 0 4px}
+  .modal .sub{color:var(--muted);font-size:.85rem;margin:0 0 14px}
+  .modal label{display:block;font-size:.8rem;font-weight:600;margin:10px 0 4px}
+  .modal input,.modal textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;font-size:.95rem;font-family:inherit}
+  .modal textarea{min-height:60px;resize:vertical}
+  .row{display:flex;gap:10px;margin-top:16px}
+  .row button{flex:1;padding:10px;border-radius:8px;border:none;font-size:.95rem;cursor:pointer}
+  .btn-primary{background:var(--brand);color:#fff}
+  .btn-ghost{background:#eef1f4;color:var(--ink)}
+  .btn-danger{background:var(--danger);color:#fff}
+  .err{color:var(--danger);font-size:.82rem;margin-top:10px;min-height:1em}
+  @media(max-width:640px){.cell{min-height:78px}.slot{font-size:.66rem}.daynum{font-size:.7rem}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍽️ Missionary Meal Sign-up</h1>
+  <p>Pick an open lunch or dinner and sign up to provide a meal. Thank you!</p>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <button id="prev" aria-label="Previous month">‹</button>
+    <h2 id="monthLabel">—</h2>
+    <button id="next" aria-label="Next month">›</button>
+  </div>
+  <div class="legend">
+    <span><span class="dot" style="background:var(--lunch)"></span>Lunch open</span>
+    <span><span class="dot" style="background:var(--dinner)"></span>Dinner open</span>
+    <span><span class="dot" style="background:#c3cbd4"></span>Taken</span>
+    <span><span class="dot" style="background:var(--brand)"></span>Your signup</span>
+  </div>
+  <div id="dowRow" class="grid"></div>
+  <div id="grid" class="grid"></div>
+  <div id="status" class="status"></div>
+</div>
+
+<!-- Sign-up modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="mTitle">Sign up</h3>
+    <p class="sub" id="mSub"></p>
+    <div id="signupForm">
+      <label for="fName">Your name *</label>
+      <input id="fName" type="text" autocomplete="name" placeholder="e.g. The Smith Family">
+      <label for="fContact">Phone or email</label>
+      <input id="fContact" type="text" placeholder="So coordinators can reach you">
+      <label for="fNotes">Notes</label>
+      <textarea id="fNotes" placeholder="Drop-off time, what you're bringing, allergies, etc."></textarea>
+      <div class="err" id="mErr"></div>
+      <div class="row">
+        <button class="btn-ghost" id="mCancel">Close</button>
+        <button class="btn-primary" id="mSave">Sign up</button>
+      </div>
+    </div>
+    <div id="cancelForm" style="display:none">
+      <div class="err" id="cErr"></div>
+      <div class="row">
+        <button class="btn-ghost" id="cClose">Close</button>
+        <button class="btn-danger" id="cDelete">Cancel my signup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===================================================================
+   CONFIG — paste your Apps Script Web App URL here after deploying.
+   Leave as "" to run in DEMO mode (data stays in this browser only).
+=================================================================== */
+var CONFIG = {
+  API_URL: ""   // e.g. "https://script.google.com/macros/s/AKfy.../exec"
+};
+
+var MEALS = ["lunch", "dinner"];
+var MONTHS = ["January","February","March","April","May","June",
+              "July","August","September","October","November","December"];
+var DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+var view = new Date(); view.setDate(1);
+var signups = {};            // key "YYYY-MM-DD|meal" -> {name}
+var myKeys = loadMyKeys();   // key -> editKey (this browser's signups)
+
+/* ---------- helpers ---------- */
+function pad(n){return String(n).padStart(2,"0");}
+function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function keyOf(date,meal){return date+"|"+meal;}
+function loadMyKeys(){try{return JSON.parse(localStorage.getItem("mealMyKeys")||"{}");}catch(e){return {};}}
+function saveMyKeys(){localStorage.setItem("mealMyKeys",JSON.stringify(myKeys));}
+function isDemo(){return !CONFIG.API_URL;}
+
+/* ---------- data layer ---------- */
+function loadSignups(){
+  setStatus("Loading…");
+  if(isDemo()){
+    signups = JSON.parse(localStorage.getItem("mealDemoData")||"{}");
+    setStatus("DEMO MODE — data is saved only in this browser. Add your Apps Script URL to go live.");
+    render(); return Promise.resolve();
+  }
+  return fetch(CONFIG.API_URL)
+    .then(function(r){return r.json();})
+    .then(function(res){
+      signups = {};
+      (res.signups||[]).forEach(function(s){ signups[keyOf(s.date,s.meal)] = {name:s.name}; });
+      setStatus("");
+      render();
+    })
+    .catch(function(){ setStatus("Could not reach the sheet. Check your API URL / deployment."); });
+}
+
+function apiSignup(date,meal,name,contact,notes){
+  if(isDemo()){
+    var k=keyOf(date,meal);
+    if(signups[k]) return Promise.resolve({ok:false,error:"Already taken."});
+    signups[k]={name:name};
+    localStorage.setItem("mealDemoData",JSON.stringify(signups));
+    return Promise.resolve({ok:true,editKey:"demo-"+k});
+  }
+  return post({action:"signup",date:date,meal:meal,name:name,contact:contact,notes:notes});
+}
+function apiCancel(date,meal,editKey){
+  if(isDemo()){
+    delete signups[keyOf(date,meal)];
+    localStorage.setItem("mealDemoData",JSON.stringify(signups));
+    return Promise.resolve({ok:true});
+  }
+  return post({action:"cancel",date:date,meal:meal,editKey:editKey});
+}
+function post(body){
+  // text/plain avoids a CORS preflight that Apps Script can't answer.
+  return fetch(CONFIG.API_URL,{
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(body)
+  }).then(function(r){return r.json();});
+}
+
+/* ---------- rendering ---------- */
+function setStatus(t){document.getElementById("status").textContent=t;}
+
+function render(){
+  document.getElementById("monthLabel").textContent = MONTHS[view.getMonth()]+" "+view.getFullYear();
+  var dowRow=document.getElementById("dowRow"); dowRow.innerHTML="";
+  DOW.forEach(function(d){var el=document.createElement("div");el.className="dow";el.textContent=d;dowRow.appendChild(el);});
+
+  var grid=document.getElementById("grid"); grid.innerHTML="";
+  var first=new Date(view.getFullYear(),view.getMonth(),1);
+  var startPad=first.getDay();
+  var daysInMonth=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
+  var todayStr=ymd(new Date());
+
+  for(var i=0;i<startPad;i++){var e=document.createElement("div");e.className="cell empty";grid.appendChild(e);}
+
+  for(var day=1;day<=daysInMonth;day++){
+    var d=new Date(view.getFullYear(),view.getMonth(),day);
+    var ds=ymd(d);
+    var cell=document.createElement("div");
+    cell.className="cell"+(ds===todayStr?" today":"")+(ds<todayStr?" past":"");
+    var num=document.createElement("div"); num.className="daynum"; num.textContent=day; cell.appendChild(num);
+
+    MEALS.forEach(function(meal){
+      var k=keyOf(ds,meal);
+      var entry=signups[k];
+      var btn=document.createElement("button");
+      var mine=myKeys[k]?true:false;
+      if(entry){
+        btn.className="slot taken"+(mine?" mine":"");
+        btn.innerHTML='<span>'+cap(meal)+'</span><small class="who">✓ '+esc(entry.name)+(mine?" (you)":"")+'</small>';
+        if(mine){ btn.onclick=(function(dd,mm){return function(){openCancel(dd,mm);};})(ds,meal); }
+      }else{
+        btn.className="slot "+meal;
+        btn.innerHTML='<span>'+cap(meal)+'</span><small>+ sign up</small>';
+        if(ds>=todayStr){ btn.onclick=(function(dd,mm){return function(){openSignup(dd,mm);};})(ds,meal); }
+        else { btn.className="slot taken"; btn.innerHTML='<span>'+cap(meal)+'</span><small>—</small>'; }
+      }
+      cell.appendChild(btn);
+    });
+    grid.appendChild(cell);
+  }
+}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+/* ---------- modal logic ---------- */
+var current={date:null,meal:null};
+var overlay=document.getElementById("overlay");
+
+function openSignup(date,meal){
+  current={date:date,meal:meal};
+  document.getElementById("signupForm").style.display="";
+  document.getElementById("cancelForm").style.display="none";
+  document.getElementById("mTitle").textContent="Sign up for "+meal;
+  document.getElementById("mSub").textContent=prettyDate(date);
+  document.getElementById("fName").value="";
+  document.getElementById("fContact").value="";
+  document.getElementById("fNotes").value="";
+  document.getElementById("mErr").textContent="";
+  overlay.classList.add("show");
+  document.getElementById("fName").focus();
+}
+function openCancel(date,meal){
+  current={date:date,meal:meal};
+  document.getElementById("signupForm").style.display="none";
+  document.getElementById("cancelForm").style.display="";
+  document.getElementById("mTitle").textContent="Your "+meal+" signup";
+  document.getElementById("mSub").textContent=prettyDate(date)+" — "+(signups[keyOf(date,meal)]||{}).name;
+  document.getElementById("cErr").textContent="";
+  overlay.classList.add("show");
+}
+function closeModal(){overlay.classList.remove("show");}
+function prettyDate(ds){var p=ds.split("-");var d=new Date(p[0],p[1]-1,p[2]);
+  return DOW[d.getDay()]+", "+MONTHS[d.getMonth()]+" "+parseInt(p[2],10);}
+
+document.getElementById("mCancel").onclick=closeModal;
+document.getElementById("cClose").onclick=closeModal;
+overlay.onclick=function(e){if(e.target===overlay)closeModal();};
+
+document.getElementById("mSave").onclick=function(){
+  var name=document.getElementById("fName").value.trim();
+  if(!name){document.getElementById("mErr").textContent="Please enter your name.";return;}
+  var btn=this; btn.disabled=true; btn.textContent="Saving…";
+  apiSignup(current.date,current.meal,name,
+            document.getElementById("fContact").value.trim(),
+            document.getElementById("fNotes").value.trim())
+    .then(function(res){
+      btn.disabled=false; btn.textContent="Sign up";
+      if(!res.ok){document.getElementById("mErr").textContent=res.error||"Something went wrong.";loadSignups();return;}
+      myKeys[keyOf(current.date,current.meal)]=res.editKey; saveMyKeys();
+      closeModal(); loadSignups();
+    })
+    .catch(function(){btn.disabled=false;btn.textContent="Sign up";document.getElementById("mErr").textContent="Network error.";});
+};
+
+document.getElementById("cDelete").onclick=function(){
+  var k=keyOf(current.date,current.meal);
+  var btn=this; btn.disabled=true; btn.textContent="Cancelling…";
+  apiCancel(current.date,current.meal,myKeys[k])
+    .then(function(res){
+      btn.disabled=false; btn.textContent="Cancel my signup";
+      if(!res.ok){document.getElementById("cErr").textContent=res.error||"Could not cancel.";return;}
+      delete myKeys[k]; saveMyKeys(); closeModal(); loadSignups();
+    })
+    .catch(function(){btn.disabled=false;btn.textContent="Cancel my signup";document.getElementById("cErr").textContent="Network error.";});
+};
+
+document.getElementById("prev").onclick=function(){view.setMonth(view.getMonth()-1);render();};
+document.getElementById("next").onclick=function(){view.setMonth(view.getMonth()+1);render();};
+
+/* ---------- go ---------- */
+render();
+loadSignups();
+</script>
+</body>
+</html>
