@@ -23,7 +23,19 @@ function getSheet_() {
     sheet.appendRow(HEADERS);
   }
   if (sheet.getLastRow() === 0) sheet.appendRow(HEADERS);
+  // Keep the date column as plain text so Sheets doesn't convert "2026-07-13"
+  // into a Date value (which would break lookups and the duplicate guard).
+  sheet.getRange('A:A').setNumberFormat('@');
   return sheet;
+}
+
+// Normalize a date cell to a "YYYY-MM-DD" string whether it's stored as text
+// or was auto-converted by Sheets into a Date object.
+function dstr_(v) {
+  if (v instanceof Date) {
+    return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  return String(v);
 }
 
 function json_(obj) {
@@ -44,7 +56,7 @@ function doGet() {
       var row = values[i];
       if (!row[0]) continue;
       out.push({
-        date: String(row[0]),
+        date: dstr_(row[0]),
         meal: String(row[1]),
         name: String(row[2]),
         // contact and notes are intentionally NOT returned to the public
@@ -73,7 +85,7 @@ function doPost(e) {
       }
       // Reject if this date+meal slot is already taken.
       for (var i = 1; i < values.length; i++) {
-        if (String(values[i][0]) === data.date && String(values[i][1]) === data.meal) {
+        if (dstr_(values[i][0]) === data.date && String(values[i][1]) === data.meal) {
           return json_({ ok: false, error: 'That meal was just taken by someone else.' });
         }
       }
@@ -92,7 +104,7 @@ function doPost(e) {
 
     if (data.action === 'cancel') {
       for (var j = 1; j < values.length; j++) {
-        if (String(values[j][0]) === data.date &&
+        if (dstr_(values[j][0]) === data.date &&
             String(values[j][1]) === data.meal &&
             String(values[j][5]) === data.editKey) {
           sheet.deleteRow(j + 1);
