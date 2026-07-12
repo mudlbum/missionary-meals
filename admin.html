@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meal Sign-up — Admin</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#fff; --ink:#1f2933; --muted:#6b7684;
+    --line:#e2e8f0; --brand:#b23a48; --brand-soft:#f7e4e6;
+    --lunch:#f0b429; --dinner:#3b6fb5; --taken:#eef1f4; --danger:#c0392b; --ok:#2f6f4f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--brand);color:#fff;padding:20px 16px;text-align:center}
+  header h1{margin:0;font-size:1.3rem}
+  header p{margin:6px 0 0;opacity:.9;font-size:.9rem}
+  .wrap{max-width:1000px;margin:0 auto;padding:16px}
+  .toolbar{display:flex;align-items:center;justify-content:center;gap:14px;margin:14px 0}
+  .toolbar button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;font-size:1rem;cursor:pointer}
+  .toolbar button:hover{background:var(--brand-soft)}
+  .toolbar h2{margin:0;font-size:1.1rem;min-width:190px;text-align:center}
+  .legend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;font-size:.82rem;color:var(--muted)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dow{font-size:.72rem;text-align:center;color:var(--muted);font-weight:600;padding:4px 0}
+  .cell{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:104px;padding:6px;display:flex;flex-direction:column;gap:4px}
+  .cell.empty{background:transparent;border:none}
+  .cell.today{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+  .cell.past{opacity:.55}
+  .dayhead{display:flex;justify-content:space-between;align-items:center}
+  .daynum{font-size:.78rem;font-weight:600;color:var(--muted)}
+  .noteBtn{font-size:.62rem;border:1px solid var(--line);background:#fff;border-radius:4px;padding:1px 5px;cursor:pointer;color:var(--muted)}
+  .noteBtn:hover{background:var(--brand-soft)}
+  .note{background:#fff7e0;border:1px solid #f0d089;color:#7a5b00;border-radius:5px;padding:3px 5px;font-size:.66rem;line-height:1.25}
+  .slot{border:none;border-radius:6px;padding:5px 6px;font-size:.72rem;text-align:left;cursor:pointer;line-height:1.25;color:#3a2f00}
+  .slot small{display:block;font-size:.66rem;opacity:.75}
+  .slot.lunch{background:#fdf1d6;border-left:3px solid var(--lunch)}
+  .slot.dinner{background:#e6effa;border-left:3px solid var(--dinner);color:#0f2540}
+  .slot.taken{background:var(--taken);color:var(--muted);border-left-color:#c3cbd4}
+  .slot .who{font-weight:600}
+  .status{text-align:center;color:var(--muted);font-size:.85rem;margin:10px 0}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .overlay.show{display:flex}
+  .modal{background:var(--card);border-radius:12px;max-width:400px;width:100%;padding:20px}
+  .modal h3{margin:0 0 4px}
+  .modal .sub{color:var(--muted);font-size:.85rem;margin:0 0 14px}
+  .modal label{display:block;font-size:.8rem;font-weight:600;margin:10px 0 4px}
+  .modal input,.modal textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;font-size:.95rem;font-family:inherit}
+  .modal textarea{min-height:60px;resize:vertical}
+  .row{display:flex;gap:10px;margin-top:16px}
+  .row button{flex:1;padding:10px;border-radius:8px;border:none;font-size:.95rem;cursor:pointer}
+  .btn-primary{background:var(--ok);color:#fff}
+  .btn-ghost{background:#eef1f4;color:var(--ink)}
+  .btn-danger{background:var(--danger);color:#fff}
+  .err{color:var(--danger);font-size:.82rem;margin-top:10px;min-height:1em}
+  #gate{position:fixed;inset:0;background:var(--brand);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+  #gate .box{background:#fff;border-radius:12px;max-width:360px;width:100%;padding:24px;text-align:center}
+  #gate h2{margin:0 0 6px}
+  #gate p{color:var(--muted);font-size:.88rem;margin:0 0 16px}
+  #gate input{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;font-size:1rem;text-align:center}
+  #gate button{margin-top:14px;width:100%;padding:11px;border:none;border-radius:8px;background:var(--brand);color:#fff;font-size:1rem;cursor:pointer}
+  @media(max-width:640px){.cell{min-height:86px}.slot{font-size:.66rem}}
+</style>
+</head>
+<body>
+<div id="gate">
+  <div class="box">
+    <h2>🔑 Admin access</h2>
+    <p>Enter the admin passcode to manage the calendar.</p>
+    <input id="gateCode" type="password" placeholder="Admin passcode" autocomplete="off">
+    <div class="err" id="gateErr"></div>
+    <button id="gateBtn">Enter</button>
+  </div>
+</div>
+
+<header>
+  <h1>🛠️ Meals — Admin</h1>
+  <p>Tap any slot to edit, delete, or reassign. Tap “note” to post a day message.</p>
+</header>
+
+<div class="wrap">
+  <div class="toolbar"><button id="prev">‹</button><h2 id="monthLabel">—</h2><button id="next">›</button></div>
+  <div class="legend">
+    <span><span class="dot" style="background:var(--lunch)"></span>Lunch</span>
+    <span><span class="dot" style="background:var(--dinner)"></span>Dinner</span>
+    <span><span class="dot" style="background:#c3cbd4"></span>Taken — tap to edit</span>
+  </div>
+  <div id="dowRow" class="grid"></div>
+  <div id="grid" class="grid"></div>
+  <div id="status" class="status"></div>
+</div>
+
+<!-- edit/add slot modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="mTitle">Slot</h3>
+    <p class="sub" id="mSub"></p>
+    <label>Name</label><input id="fName" type="text" placeholder="Who is providing (blank = reserved)">
+    <label>Phone or email</label><input id="fContact" type="text">
+    <label>Notes</label><textarea id="fNotes"></textarea>
+    <div class="err" id="mErr"></div>
+    <div class="row">
+      <button class="btn-ghost" id="mClose">Close</button>
+      <button class="btn-danger" id="mDelete" style="display:none">Delete</button>
+      <button class="btn-primary" id="mSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- day note modal -->
+<div class="overlay" id="noteOverlay">
+  <div class="modal">
+    <h3>Day note</h3>
+    <p class="sub" id="nSub"></p>
+    <label>Message shown to everyone</label>
+    <textarea id="nText" placeholder="e.g. Potluck — bring a side dish"></textarea>
+    <div class="err" id="nErr"></div>
+    <div class="row">
+      <button class="btn-ghost" id="nClose">Close</button>
+      <button class="btn-danger" id="nDelete" style="display:none">Remove</button>
+      <button class="btn-primary" id="nSave">Save note</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var CONFIG = { API_URL: "https://script.google.com/macros/s/AKfycby5HlPM4MJyMFVPIf6AfoNwH4LYxbzt0Bn_T6pgPyVZv69fnhshulBEbGwRfTvRGaJ-hA/exec" };
+var CODE_KEY="mealAdminCode";
+var MEALS=["lunch","dinner"], MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"], DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+var view=new Date(); view.setDate(1);
+var signups={}, notes={}, code=localStorage.getItem(CODE_KEY)||"";
+
+function pad(n){return String(n).padStart(2,"0");}
+function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function keyOf(d,m){return d+"|"+m;}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+function esc(s){return String(s||"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function setStatus(t){document.getElementById("status").textContent=t;}
+function gurl(){return CONFIG.API_URL+"?code="+encodeURIComponent(code);}
+function post(b){b.code=code;return fetch(CONFIG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b)}).then(function(r){return r.json();});}
+function prettyDate(ds){var p=ds.split("-"),d=new Date(p[0],p[1]-1,p[2]);return DOW[d.getDay()]+", "+MONTHS[d.getMonth()]+" "+parseInt(p[2],10);}
+
+/* gate */
+function openGate(msg){document.getElementById("gate").style.display="flex";if(msg)document.getElementById("gateErr").textContent=msg;}
+function closeGate(){document.getElementById("gate").style.display="none";}
+document.getElementById("gateBtn").onclick=tryCode;
+document.getElementById("gateCode").addEventListener("keydown",function(e){if(e.key==="Enter")tryCode();});
+function tryCode(){
+  var c=document.getElementById("gateCode").value.trim(); if(!c)return; code=c;
+  fetch(gurl()).then(function(r){return r.json();}).then(function(res){
+    if(res.role==="admin"){ localStorage.setItem(CODE_KEY,code); closeGate(); ingest(res); render(); }
+    else { code=""; openGate("Incorrect admin passcode."); }
+  }).catch(function(){openGate("Network error — try again.");});
+}
+function ingest(res){
+  signups={}; notes={};
+  (res.signups||[]).forEach(function(s){ signups[keyOf(s.date,s.meal)]={name:s.name,contact:s.contact,notes:s.notes}; });
+  (res.notes||[]).forEach(function(n){ notes[n.date]=n.text; });
+  setStatus("");
+}
+function loadData(){
+  setStatus("Loading…");
+  return fetch(gurl()).then(function(r){return r.json();}).then(function(res){
+    if(res.role!=="admin"){ openGate("Session expired — re-enter passcode."); return; }
+    ingest(res); render();
+  }).catch(function(){setStatus("Could not reach the sheet.");});
+}
+
+function render(){
+  document.getElementById("monthLabel").textContent=MONTHS[view.getMonth()]+" "+view.getFullYear();
+  var dowRow=document.getElementById("dowRow");dowRow.innerHTML="";
+  DOW.forEach(function(d){var e=document.createElement("div");e.className="dow";e.textContent=d;dowRow.appendChild(e);});
+  var grid=document.getElementById("grid");grid.innerHTML="";
+  var first=new Date(view.getFullYear(),view.getMonth(),1),startPad=first.getDay();
+  var dim=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
+  for(var i=0;i<startPad;i++){var e=document.createElement("div");e.className="cell empty";grid.appendChild(e);}
+  for(var day=1;day<=dim;day++){
+    var ds=ymd(new Date(view.getFullYear(),view.getMonth(),day));
+    var cell=document.createElement("div");cell.className="cell";
+    var head=document.createElement("div");head.className="dayhead";
+    var num=document.createElement("div");num.className="daynum";num.textContent=day;head.appendChild(num);
+    var nb=document.createElement("button");nb.className="noteBtn";nb.textContent=notes[ds]?"✎ note":"+ note";
+    nb.onclick=(function(dd){return function(){openNote(dd);};})(ds);head.appendChild(nb);
+    cell.appendChild(head);
+    if(notes[ds]){var nt=document.createElement("div");nt.className="note";nt.textContent="📌 "+notes[ds];nt.title=notes[ds];cell.appendChild(nt);}
+    MEALS.forEach(function(meal){
+      var k=keyOf(ds,meal),entry=signups[k],btn=document.createElement("button");
+      if(entry){
+        btn.className="slot taken";
+        btn.innerHTML='<span>'+cap(meal)+'</span><small class="who">✓ '+esc(entry.name)+'</small>';
+      }else{
+        btn.className="slot "+meal;
+        btn.innerHTML='<span>'+cap(meal)+'</span><small>+ add</small>';
+      }
+      btn.onclick=(function(dd,mm){return function(){openSlot(dd,mm);};})(ds,meal);
+      cell.appendChild(btn);
+    });
+    grid.appendChild(cell);
+  }
+}
+
+/* slot editing */
+var current={date:null,meal:null},overlay=document.getElementById("overlay");
+function openSlot(date,meal){
+  current={date:date,meal:meal};var e=signups[keyOf(date,meal)];
+  document.getElementById("mTitle").textContent=(e?"Edit ":"Add ")+meal;
+  document.getElementById("mSub").textContent=prettyDate(date);
+  document.getElementById("fName").value=e?(e.name||""):"";
+  document.getElementById("fContact").value=e?(e.contact||""):"";
+  document.getElementById("fNotes").value=e?(e.notes||""):"";
+  document.getElementById("mErr").textContent="";
+  document.getElementById("mDelete").style.display=e?"":"none";
+  overlay.classList.add("show");
+}
+function closeModal(){overlay.classList.remove("show");}
+document.getElementById("mClose").onclick=closeModal;
+overlay.onclick=function(e){if(e.target===overlay)closeModal();};
+document.getElementById("mSave").onclick=function(){
+  var exists=!!signups[keyOf(current.date,current.meal)];
+  var b=this;b.disabled=true;b.textContent="Saving…";
+  var body={action:exists?"adminEdit":"adminAdd",date:current.date,meal:current.meal,
+            name:document.getElementById("fName").value.trim(),
+            contact:document.getElementById("fContact").value.trim(),
+            notes:document.getElementById("fNotes").value.trim()};
+  post(body).then(function(res){b.disabled=false;b.textContent="Save";
+    if(!res.ok){document.getElementById("mErr").textContent=res.error||"Error.";return;}
+    closeModal();loadData();})
+  .catch(function(){b.disabled=false;b.textContent="Save";document.getElementById("mErr").textContent="Network error.";});
+};
+document.getElementById("mDelete").onclick=function(){
+  var b=this;b.disabled=true;b.textContent="Deleting…";
+  post({action:"adminDelete",date:current.date,meal:current.meal}).then(function(res){
+    b.disabled=false;b.textContent="Delete";
+    if(!res.ok){document.getElementById("mErr").textContent=res.error||"Error.";return;}
+    closeModal();loadData();})
+  .catch(function(){b.disabled=false;b.textContent="Delete";document.getElementById("mErr").textContent="Network error.";});
+};
+
+/* day notes */
+var noteDate=null,noteOverlay=document.getElementById("noteOverlay");
+function openNote(date){
+  noteDate=date;
+  document.getElementById("nSub").textContent=prettyDate(date);
+  document.getElementById("nText").value=notes[date]||"";
+  document.getElementById("nErr").textContent="";
+  document.getElementById("nDelete").style.display=notes[date]?"":"none";
+  noteOverlay.classList.add("show");
+}
+function closeNote(){noteOverlay.classList.remove("show");}
+document.getElementById("nClose").onclick=closeNote;
+noteOverlay.onclick=function(e){if(e.target===noteOverlay)closeNote();};
+document.getElementById("nSave").onclick=function(){
+  var b=this;b.disabled=true;b.textContent="Saving…";
+  post({action:"setNote",date:noteDate,text:document.getElementById("nText").value.trim()}).then(function(res){
+    b.disabled=false;b.textContent="Save note";
+    if(!res.ok){document.getElementById("nErr").textContent=res.error||"Error.";return;}
+    closeNote();loadData();})
+  .catch(function(){b.disabled=false;b.textContent="Save note";document.getElementById("nErr").textContent="Network error.";});
+};
+document.getElementById("nDelete").onclick=function(){
+  var b=this;b.disabled=true;b.textContent="Removing…";
+  post({action:"deleteNote",date:noteDate}).then(function(res){
+    b.disabled=false;b.textContent="Remove";
+    if(!res.ok){document.getElementById("nErr").textContent=res.error||"Error.";return;}
+    closeNote();loadData();})
+  .catch(function(){b.disabled=false;b.textContent="Remove";document.getElementById("nErr").textContent="Network error.";});
+};
+
+document.getElementById("prev").onclick=function(){view.setMonth(view.getMonth()-1);render();};
+document.getElementById("next").onclick=function(){view.setMonth(view.getMonth()+1);render();};
+
+/* boot */
+if(code){ loadData(); } else { openGate(); }
+</script>
+</body>
+</html>

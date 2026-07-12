@@ -32,6 +32,8 @@
   .cell.today{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
   .cell.past{opacity:.5}
   .daynum{font-size:.78rem;font-weight:600;color:var(--muted)}
+  .note{background:#fff7e0;border:1px solid #f0d089;color:#7a5b00;border-radius:5px;
+        padding:3px 5px;font-size:.66rem;line-height:1.25}
   .slot{border:none;border-radius:6px;padding:5px 6px;font-size:.72rem;text-align:left;cursor:pointer;
         line-height:1.25;color:#3a2f00}
   .slot small{display:block;font-size:.66rem;opacity:.75}
@@ -126,6 +128,7 @@ var DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
 var view = new Date(); view.setDate(1);
 var signups = {};            // key "YYYY-MM-DD|meal" -> {name}
+var notes = {};              // "YYYY-MM-DD" -> note text
 var myKeys = loadMyKeys();   // key -> editKey (this browser's signups)
 
 /* ---------- helpers ---------- */
@@ -147,8 +150,9 @@ function loadSignups(){
   return fetch(CONFIG.API_URL)
     .then(function(r){return r.json();})
     .then(function(res){
-      signups = {};
+      signups = {}; notes = {};
       (res.signups||[]).forEach(function(s){ signups[keyOf(s.date,s.meal)] = {name:s.name}; });
+      (res.notes||[]).forEach(function(n){ notes[n.date] = n.text; });
       setStatus("");
       render();
     })
@@ -204,6 +208,8 @@ function render(){
     var cell=document.createElement("div");
     cell.className="cell"+(ds===todayStr?" today":"")+(ds<todayStr?" past":"");
     var num=document.createElement("div"); num.className="daynum"; num.textContent=day; cell.appendChild(num);
+
+    if(notes[ds]){var nt=document.createElement("div");nt.className="note";nt.textContent="📌 "+notes[ds];nt.title=notes[ds];cell.appendChild(nt);}
 
     MEALS.forEach(function(meal){
       var k=keyOf(ds,meal);
